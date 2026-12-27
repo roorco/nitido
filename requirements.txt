@@ -1,0 +1,3 @@
+opencv-python-headless>=5.1
+rawpy>=0.28
+pillow-heif
