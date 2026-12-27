@@ -8,6 +8,7 @@ import cv2
 import numpy as np
 
 from .immagini import leggi
+from .lingua import t
 
 LUMA = np.array([[0.114, 0.587, 0.299]], np.float32)  # pesi in ordine BGR
 
@@ -154,7 +155,7 @@ class Serie:
 
     def __init__(self, percorsi, opzioni, avanza=None, fermo=None):
         if len(percorsi) < 2:
-            raise ValueError("Servono almeno due scatti.")
+            raise ValueError(t("Servono almeno due scatti."))
         self.percorsi, self.op = list(percorsi), opzioni
         self._avanza = avanza or (lambda frazione, testo: None)
         self._fermo = fermo or (lambda: False)
@@ -182,19 +183,19 @@ class Serie:
         precedente = None
         with ThreadPoolExecutor(3) as ex:
             for i, (img, forma, s) in enumerate(ex.map(self._piccola, self.percorsi)):
-                self.avanza(0.35 * i / n, f"Allineo {i + 1} di {n}")
+                self.avanza(0.35 * i / n, t("Allineo {0} di {1}", i + 1, n))
                 if i == 0:
                     self.forma = forma
                 elif forma != self.forma:
-                    raise ValueError(f"{self.percorsi[i].name} ha dimensioni diverse "
-                                     "dagli altri scatti.")
+                    raise ValueError(t("{0} ha dimensioni diverse dagli altri scatti.",
+                                       self.percorsi[i].name))
                 else:
                     if self.op.allinea:
                         m, accordo = stima(precedente, img)
                         if accordo < 0.85:
                             self.avvisi.append(
-                                f"{self.percorsi[i].name}: allineamento incerto "
-                                f"(accordo {accordo:.2f} con lo scatto precedente)")
+                                t("{0}: allineamento incerto (accordo {1:.2f} con lo "
+                                  "scatto precedente)", self.percorsi[i].name, accordo))
                     else:
                         m = np.eye(3)
                     c = confronta_toni(precedente, img, m) if self.op.esposizione else (0, 0)
@@ -247,8 +248,7 @@ class Serie:
         x1, y1 = int(x1 + 1e-3), int(y1 + 1e-3)
         self.riquadro = x0, y0, x1 - x0 + 1, y1 - y0 + 1
         if self.riquadro[2] < w * 0.3 or self.riquadro[3] < h * 0.3:
-            raise ValueError("Gli scatti si sovrappongono troppo poco: "
-                             "sono della stessa serie?")
+            raise ValueError(t("Gli scatti si sovrappongono troppo poco: sono della stessa serie?"))
 
     def scatto(self, i):
         """Lo scatto i, allineato e corretto in luminosità."""
@@ -286,7 +286,7 @@ class Serie:
                 img = prossimo.result()
                 if i + 1 < n:
                     prossimo = ex.submit(self.scatto, i + 1)
-                self.avanza(da + (a - da) * i / n, f"{testo} {i + 1} di {n}")
+                self.avanza(da + (a - da) * i / n, t("{0} {1} di {2}", testo, i + 1, n))
                 yield i, img
 
 
@@ -307,7 +307,8 @@ def _log_pesi(dettagli, fondo, op):
     h, w = dettagli[k].shape
     fini = sum(cv2.resize(d * d, (w, h), interpolation=cv2.INTER_AREA)
                for d in dettagli[:k + 1])
-    intorno = cv2.log(100 * cv2.sqrt(cv2.GaussianBlur(fini, (0, 0), max(1.0, op.area * max(h, w)))) + 0.02)
+    fini = cv2.GaussianBlur(fini, (0, 0), max(1.0, op.area * max(h, w)))
+    intorno = cv2.log(100 * cv2.sqrt(fini) + 0.02)
 
     def certo(forma):
         """0 dove non c'è nulla da mettere a fuoco, 1 dove il dettaglio è sicuro.
@@ -352,7 +353,7 @@ def fondi_piramide(serie, mostra=None):
     num, den, vetta = ([None] * (livelli + 1) for _ in range(3))
     minimo = massimo = indice = None
     mappa = min(2, livelli - 1)     # scala della mappa dello scatto dominante
-    for i, img in serie.scorri(0.35, 0.97, "Fondo"):
+    for i, img in serie.scorri(0.35, 0.97, t("Fondo")):
         if minimo is None:
             minimo, massimo = img.copy(), img.copy()
         else:
@@ -387,7 +388,7 @@ def fondi_piramide(serie, mostra=None):
         if mostra:
             # le sole scale grandi: un quarto di misura, un sedicesimo del lavoro
             mostra(np.clip(_ricomponi(num, den, mappa), 0, 1), indice.copy())
-    serie.avanza(0.97, "Ricompongo")
+    serie.avanza(0.97, t("Ricompongo"))
     out = _ricomponi(num, den, 0)
     # Nessun pixel esce dai valori visti negli scatti: toglie gli aloni da ricomposizione.
     out = cv2.min(cv2.max(out, minimo), massimo)
@@ -397,7 +398,7 @@ def fondi_piramide(serie, mostra=None):
 def mappa_profondita(serie, da, a):
     """Per ogni punto, la posizione (anche frazionaria) dello scatto più nitido."""
     op, volume = serie.op, []
-    for _, img in serie.scorri(da, a, "Misuro la nitidezza"):
+    for _, img in serie.scorri(da, a, t("Misuro la nitidezza")):
         g = cv2.pyrDown(luma(img))
         tot = 0
         for s in (1.0, 2.0):
@@ -438,7 +439,7 @@ def fondi_profondita(serie, mostra=None):
     """Prende ogni pixel dai due scatti vicini alla sua profondità: colori intatti."""
     prof = mappa_profondita(serie, 0.35, 0.65)
     out = 0
-    for i, img in serie.scorri(0.65, 0.99, "Fondo"):
+    for i, img in serie.scorri(0.65, 0.99, t("Fondo")):
         out = out + img * np.maximum(0, 1 - np.abs(prof - i))[..., None]
         if mostra:
             mostra(*(cv2.resize(x, None, fx=.25, fy=.25, interpolation=cv2.INTER_AREA)
@@ -452,7 +453,7 @@ METODI = {"piramide": fondi_piramide, "profondita": fondi_profondita}
 def fondi(serie, mostra=None):
     """`mostra(immagine, mappa)`, se dato, riceve lo stato dopo ogni scatto, in piccolo."""
     img, prof = METODI[serie.op.metodo](serie, mostra)
-    serie.avanza(1.0, "Fatto")
+    serie.avanza(1.0, t("Fatto"))
     return Risultato(img, prof, serie.avvisi)
 
 

@@ -6,9 +6,11 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PySide6.QtCore import QObject, QRunnable, QSize, Qt, QThreadPool, QTimer, Signal
+from PySide6.QtCore import (QLibraryInfo, QObject, QRunnable, QSize, Qt, QThreadPool,
+                            QTimer, QTranslator, Signal)
 from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QKeySequence, QPixmap, QShortcut
-from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QFileDialog,
+from PySide6.QtWidgets import (QAbstractButton, QApplication, QButtonGroup,
+                               QCheckBox, QComboBox, QFileDialog,
                                QFrame, QHBoxLayout, QLabel, QListWidget,
                                QListWidgetItem, QMainWindow, QMessageBox, QProgressBar,
                                QPushButton, QRadioButton, QSlider, QToolButton,
@@ -16,6 +18,8 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QFileDialo
 
 from . import motore
 from .immagini import elenca, leggi, scrivi
+from . import lingua
+from .lingua import t
 from .serie import ScegliSerie, nome_libero, trova_serie
 from .tela import Tela, a_8bit
 
@@ -77,7 +81,7 @@ def miniatura(percorso):
     if percorso.suffix.lower() in {".jpg", ".jpeg"}:
         img = cv2.imdecode(np.fromfile(percorso, np.uint8), cv2.IMREAD_REDUCED_COLOR_8)
         if img is None:
-            raise ValueError(f"Impossibile leggere {percorso.name}")
+            raise ValueError(t("Impossibile leggere {0}", percorso.name))
     else:
         img = a_8bit(leggi(percorso))
     s = 160 / max(img.shape[:2])
@@ -117,10 +121,10 @@ class Finestra(QMainWindow):
             v.addWidget(e)
             return e
 
-        self.t_scatti = titolo("1. Scatti")
+        self.t_scatti = titolo(t("1. Scatti"))
         r = QHBoxLayout()
-        self.b_foto, self.b_cart = QPushButton("Aggiungi foto…"), QPushButton("Cartella…")
-        self.b_vuota = QPushButton("Svuota")
+        self.b_foto, self.b_cart = QPushButton(t("Aggiungi foto…")), QPushButton(t("Cartella…"))
+        self.b_vuota = QPushButton(t("Svuota"))
         for b, f in ((self.b_foto, self.scegli_foto), (self.b_cart, self.scegli_cartella),
                      (self.b_vuota, self.svuota)):
             b.clicked.connect(f)
@@ -135,26 +139,26 @@ class Finestra(QMainWindow):
                   context=Qt.WidgetShortcut)
         v.addWidget(self.lista, 1)
 
-        titolo("2. Metodo")
-        self.r_pir = QRadioButton("Piramide: dettagli fini")
-        self.r_prof = QRadioButton("Mappa di profondità: superfici lisce")
+        titolo(t("2. Metodo"))
+        self.r_pir = QRadioButton(t("Piramide: dettagli fini"))
+        self.r_prof = QRadioButton(t("Mappa di profondità: superfici lisce"))
         self.r_pir.setChecked(True)
         v.addWidget(self.r_pir)
         v.addWidget(self.r_prof)
         self.e_metodo = QLabel(wordWrap=True)
         v.addWidget(self.e_metodo)
-        aiuto = QLabel('<a href="#">Quale scelgo?</a>')
+        aiuto = QLabel(t('<a href="#">Quale scelgo?</a>'))
         aiuto.linkActivated.connect(lambda _: self.spiega_metodi())
         v.addWidget(aiuto)
-        self.b_regola = QToolButton(text="Regolazioni", checkable=True,
+        self.b_regola = QToolButton(text=t("Regolazioni"), checkable=True,
                                     arrowType=Qt.RightArrow, autoRaise=True,
                                     toolButtonStyle=Qt.ToolButtonTextBesideIcon)
         v.addWidget(self.b_regola)
         self.regola = QFrame()
         g = QVBoxLayout(self.regola)
         g.setContentsMargins(12, 0, 0, 0)
-        self.c_all = QCheckBox("Allinea gli scatti", checked=True)
-        self.c_esp = QCheckBox("Uniforma la luminosità", checked=True)
+        self.c_all = QCheckBox(t("Allinea gli scatti"), checked=True)
+        self.c_esp = QCheckBox(t("Uniforma la luminosità"), checked=True)
         g.addWidget(self.c_all)
         g.addWidget(self.c_esp)
         self.e_forza = QLabel()
@@ -172,9 +176,9 @@ class Finestra(QMainWindow):
             lambda x: self.valori.__setitem__(self.metodo(), x))
         self._cursore()
 
-        self.c_prova = QCheckBox("Prova veloce, a misura ridotta")
+        self.c_prova = QCheckBox(t("Prova veloce, a misura ridotta"))
         v.addWidget(self.c_prova)
-        self.b_unisci = QPushButton("Unisci")
+        self.b_unisci = QPushButton(t("Unisci"))
         self.b_unisci.setMinimumHeight(44)
         self.b_unisci.setStyleSheet("font-weight: bold; font-size: 13pt")
         self.b_unisci.clicked.connect(self.unisci)
@@ -187,28 +191,35 @@ class Finestra(QMainWindow):
         barra.setContentsMargins(6, 6, 8, 0)
         self.viste, self.gruppo = {}, QButtonGroup(self)
         for nome, testo, aiuto in (
-                ("ris", "Risultato", "La foto unita"),
-                ("scatto", "Scatto scelto", "Lo scatto selezionato nell'elenco"),
-                ("mappa", "Mappa del fuoco", "Da quale scatto viene ogni zona")):
+                ("ris", t("Risultato"), t("La foto unita")),
+                ("scatto", t("Scatto scelto"), t("Lo scatto selezionato nell'elenco")),
+                ("mappa", t("Mappa del fuoco"), t("Da quale scatto viene ogni zona"))):
             b = QPushButton(testo, checkable=True, toolTip=aiuto)
             self.gruppo.addButton(b)
             self.viste[nome] = b
             b.clicked.connect(self.ridisegna)
             barra.addWidget(b)
-        self.c_zone = QCheckBox("Zone a fuoco", checked=True,
-                                toolTip="Nello scatto scelto, evidenzia ciò che entra nel risultato")
+        self.c_zone = QCheckBox(t("Zone a fuoco"), checked=True,
+                                toolTip=t("Nello scatto scelto, evidenzia ciò che entra nel risultato"))
         self.c_zone.toggled.connect(self.ridisegna)
         barra.addWidget(self.c_zone)
         barra.addSpacing(16)
-        self.b_adatta, self.b_100 = QPushButton("Intera"), QPushButton("100%")
+        self.b_adatta, self.b_100 = QPushButton(t("Intera")), QPushButton("100%")
         barra.addWidget(self.b_adatta)
         barra.addWidget(self.b_100)
         barra.addStretch()
-        self.b_ritocca = QPushButton("3. Ritocca", checkable=True)
+        self.s_lingua = QComboBox(toolTip="Lingua / Language")
+        for codice, nome in lingua.LINGUE.items():
+            self.s_lingua.addItem(nome, codice)
+        self.s_lingua.setCurrentIndex(self.s_lingua.findData(lingua.attuale))
+        self.s_lingua.activated.connect(self.cambia_lingua)
+        barra.addWidget(self.s_lingua)
+        self.b_ritocca = QPushButton(t("3. Ritocca"), checkable=True)
         self.b_ritocca.toggled.connect(self.ritocco)
-        self.b_annulla = QPushButton("Annulla", toolTip="Toglie l'ultima pennellata (Ctrl+Z)")
+        self.b_annulla = QPushButton(t("Annulla tratto"),
+                                     toolTip=t("Toglie l'ultima pennellata (Ctrl+Z)"))
         self.b_annulla.clicked.connect(self.annulla)
-        self.b_salva = QPushButton("4. Salva…")
+        self.b_salva = QPushButton(t("4. Salva…"))
         self.b_salva.clicked.connect(self.salva)
         for b in (self.b_ritocca, self.b_annulla, self.b_salva):
             barra.addWidget(b)
@@ -219,7 +230,7 @@ class Finestra(QMainWindow):
         gr.setContentsMargins(8, 2, 8, 2)
         self.e_guida = QLabel(wordWrap=True)
         gr.addWidget(self.e_guida, 1)
-        gr.addWidget(QLabel("Pennello"))
+        gr.addWidget(QLabel(t("Pennello")))
         self.s_raggio = QSlider(Qt.Horizontal, minimum=5, maximum=600, value=80)
         self.s_raggio.setFixedWidth(150)
         gr.addWidget(self.s_raggio)
@@ -227,7 +238,7 @@ class Finestra(QMainWindow):
         d.addWidget(self.guida)
 
         self.tela = Tela()
-        self.tela.invito = INVITO
+        self.tela.invito = t(INVITO)
         d.addWidget(self.tela, 1)
         self.b_adatta.clicked.connect(self.tela.adatta)
         self.b_100.clicked.connect(lambda: self.tela.mip and self.tela.al_vero())
@@ -261,18 +272,45 @@ class Finestra(QMainWindow):
 
     def _cursore(self, *_):
         m = self.metodo()
-        testo, a, b = (("Meno grana  ←  →  più dettaglio", 140, 1000) if m == "piramide"
-                       else ("Contorni precisi  ←  →  passaggi morbidi", 4, 60))
+        testo, a, b = ((t("Meno grana  ←  →  più dettaglio"), 140, 1000) if m == "piramide"
+                       else (t("Contorni precisi  ←  →  passaggi morbidi"), 4, 60))
         valore = self.valori[m]
         self.s_forza.blockSignals(True)
         self.s_forza.setRange(a, b)
         self.s_forza.setValue(valore)
         self.s_forza.blockSignals(False)
         self.e_forza.setText(testo)
-        self.e_metodo.setText(f"<i>{SPIEGA[m]}</i>")
+        self.e_metodo.setText(f"<i>{t(SPIEGA[m])}</i>")
 
     def spiega_metodi(self):
-        QMessageBox(QMessageBox.NoIcon, "I due metodi", DIFFERENZA, QMessageBox.Ok, self).exec()
+        QMessageBox(QMessageBox.NoIcon, t("I due metodi"), 
+                    DIFFERENZA if lingua.attuale == "it" else lingua.INGLESE_DIFFERENZA,
+                    QMessageBox.Ok, self).exec()
+
+    def cambia_lingua(self, _):
+        """Riscrive i testi sul posto: scatti, risultato e ritocchi restano dove sono."""
+        prima, nuova = lingua.attuale, self.s_lingua.currentData()
+        if nuova == prima:
+            return
+        lingua.cambia(nuova)
+        traduci_qt(QApplication.instance())
+        # dal testo mostrato alla sua chiave italiana
+        chiavi = {lingua.TESTI[prima].get(k, k): k for k in lingua.INGLESE}
+
+        def nuovo(testo):
+            grezzo = testo.removeprefix("<b>").removesuffix("</b>")
+            return testo.replace(grezzo, t(chiavi[grezzo])) if grezzo in chiavi else testo
+
+        for w in self.findChildren(QWidget):
+            if isinstance(w, (QLabel, QAbstractButton)):
+                w.setText(nuovo(w.text()))
+            w.setToolTip(nuovo(w.toolTip()))
+        self.tela.invito = t(INVITO)
+        self.dici("")
+        self._cursore()
+        self._guida()
+        self._stato()
+        self.ridisegna()
 
     def _raggio(self, r):
         self.tela.raggio = r
@@ -280,11 +318,12 @@ class Finestra(QMainWindow):
 
     def _stato(self):
         n, libero, ris = self.lista.count(), not self.occupato, self.ris is not None
-        self.t_scatti.setText(f"<b>1. Scatti</b>{f' ({n})' if n else ''}")
-        for b in (self.b_foto, self.b_cart, self.r_pir, self.r_prof, self.regola, self.c_prova):
+        self.t_scatti.setText(f"<b>{t('1. Scatti')}</b>{f' ({n})' if n else ''}")
+        for b in (self.b_foto, self.b_cart, self.r_pir, self.r_prof, self.regola, self.c_prova,
+                  self.s_lingua):
             b.setEnabled(libero)
         self.b_vuota.setEnabled(libero and n > 0)
-        self.b_unisci.setText("Unisci" if libero else "Ferma")
+        self.b_unisci.setText(t("Unisci") if libero else t("Ferma"))
         self.b_unisci.setEnabled(not libero or n >= 2)
         self.viste["ris"].setEnabled(ris or self.vivo is not None)
         self.viste["mappa"].setEnabled(ris or self.vivo is not None)
@@ -325,7 +364,7 @@ class Finestra(QMainWindow):
         self._stato()
 
     def guasto(self, testo):
-        self.finisci("Non riuscito.")
+        self.finisci(t("Non riuscito."))
         self.torna_allo_scatto()
         if self.coda is not None:     # in fila: si annota e si va avanti
             self.coda["errori"].append(f"{self.coda['nome']}: {testo}")
@@ -341,11 +380,11 @@ class Finestra(QMainWindow):
         self.aggiungi([u.toLocalFile() for u in e.mimeData().urls() if u.isLocalFile()])
 
     def scegli_foto(self):
-        f, _ = QFileDialog.getOpenFileNames(self, "Scegli gli scatti")
+        f, _ = QFileDialog.getOpenFileNames(self, t("Scegli gli scatti"))
         self.aggiungi(f)
 
     def scegli_cartella(self):
-        c = QFileDialog.getExistingDirectory(self, "Scegli una serie, o la cartella che ne contiene più di una")
+        c = QFileDialog.getExistingDirectory(self, t("Scegli una serie, o la cartella che ne contiene più di una"))
         if c:
             self.aggiungi([c])
 
@@ -364,7 +403,7 @@ class Finestra(QMainWindow):
         presenti = set(self.percorsi())
         nuovi = [p for p in elenca(percorsi) if p not in presenti]
         if not nuovi:
-            return self.dici("Qui non ci sono foto nuove da aggiungere.")
+            return self.dici(t("Qui non ci sono foto nuove da aggiungere."))
         if not self.scarta_risultato():
             return
         for p in nuovi:
@@ -380,8 +419,8 @@ class Finestra(QMainWindow):
                 self.colora_elenco()
 
             self.lancia(lambda _, p=p: miniatura(p), pronta, self.pool_mini,
-                        lambda t: self.dici(t))
-        self.dici("Quando ci sono tutti, premi «Unisci».")
+                        lambda e: self.dici(e))
+        self.dici(t("Quando ci sono tutti, premi «Unisci»."))
         if self.lista.currentRow() < 0:
             self.lista.setCurrentRow(0)
         self._stato()
@@ -402,7 +441,7 @@ class Finestra(QMainWindow):
         try:
             destinazione.mkdir(parents=True, exist_ok=True)
         except OSError as e:
-            return self.guasto(f"Non posso creare {destinazione}: {e}")
+            return self.guasto(t("Non posso creare {0}: {1}", destinazione, e))
         self.c_prova.setChecked(False)
         self.coda = {"restano": list(serie), "totale": len(serie), "dove": destinazione,
                      "est": est, "errori": [], "fatte": 0, "nome": ""}
@@ -411,7 +450,7 @@ class Finestra(QMainWindow):
     def prossima(self):
         c = self.coda
         if not c["restano"]:
-            return self.fine_fila("Finito")
+            return self.fine_fila(t("Finito"))
         c["nome"], foto = c["restano"].pop(0)
         self.scarta_risultato()
         self.lista.clear()
@@ -421,10 +460,10 @@ class Finestra(QMainWindow):
     def fine_fila(self, come):
         c, self.coda = self.coda, None
         self.setWindowTitle("Nitido")
-        testo = f"{come}: {c['fatte']} serie su {c['totale']} salvate in {c['dove']}."
+        testo = t("{0}: {1} serie su {2} salvate in {3}.", come, c['fatte'], c['totale'], c['dove'])
         self.dici(testo)
         if c["errori"]:
-            QMessageBox.warning(self, "Nitido", testo + "\n\nNon riuscite:\n"
+            QMessageBox.warning(self, "Nitido", testo + t("\n\nNon riuscite:\n")
                                 + "\n".join(c["errori"]))
 
     def togli_scelti(self):
@@ -446,7 +485,7 @@ class Finestra(QMainWindow):
         """Dimentica il risultato; chiede prima se non è stato salvato."""
         if self.ris is not None and not self.salvato:
             r = QMessageBox.question(self, "Nitido",
-                                     "Il risultato non è stato salvato. Lo scarto?")
+                                     t("Il risultato non è stato salvato. Lo scarto?"))
             if r != QMessageBox.Yes:
                 return False
         self.b_ritocca.setChecked(False)
@@ -499,7 +538,8 @@ class Finestra(QMainWindow):
             img = a_8bit(img)
             if i >= 0 and self.mappa is not None and self.c_zone.isChecked():
                 img, parte = motore.zone_a_fuoco(img, self.mappa, i, len(self.ordine))
-                self.dici(f"{self.ordine[i].name}: dà al risultato il {parte:.0%} della foto.")
+                self.dici(t("{0}: dà al risultato il {1:.0%} della foto.",
+                            self.ordine[i].name, parte))
             self.tela.mostra(img)
         self.tela.pennello = self.b_ritocca.isChecked() and self.viste["ris"].isChecked()
         self.tela.update()
@@ -529,8 +569,8 @@ class Finestra(QMainWindow):
             return
         h, w = mappa.shape
         i = int(np.clip(round(float(mappa[int(y * h), int(x * w)])), 0, len(self.ordine) - 1))
-        self.dici(f"Qui è a fuoco {self.ordine[i].name} "
-                  f"({i + 1}º di {len(self.ordine)} in ordine di fuoco)")
+        self.dici(t("Qui è a fuoco {0} ({1}º di {2} in ordine di fuoco)",
+                    self.ordine[i].name, i + 1, len(self.ordine)))
 
     def torna_allo_scatto(self):
         self.ordine = []
@@ -542,7 +582,7 @@ class Finestra(QMainWindow):
     def unisci(self):
         if self.occupato:
             self.ferma = True
-            return self.dici("Mi fermo…")
+            return self.dici(t("Mi fermo…"))
         if not self.scarta_risultato():
             return
         m, forza = self.metodo(), self.s_forza.value()
@@ -570,19 +610,19 @@ class Finestra(QMainWindow):
 
         if self.coda is not None:
             c = self.coda
-            self.setWindowTitle(f"Nitido: serie {c['nome']}, "
-                                f"{c['totale'] - len(c['restano'])} di {c['totale']}")
-        self.inizia("Leggo gli scatti…")
+            self.setWindowTitle(t("Nitido: serie {0}, {1} di {2}", c['nome'],
+                                  c['totale'] - len(c['restano']), c['totale']))
+        self.inizia(t("Leggo gli scatti…"))
         lav = self.lancia(lavora, self.unito)
         lav.segnali.avanza.connect(self.avanzato)
         lav.segnali.vivo.connect(self.dal_vivo)
         lav.segnali.annullato.connect(self.fermato)
 
     def fermato(self):
-        self.finisci("Fermato.")
+        self.finisci(t("Fermato."))
         self.torna_allo_scatto()
         if self.coda is not None:
-            self.fine_fila("Fermato")
+            self.fine_fila(t("Fermato"))
 
     def dal_vivo(self, stato):
         """La foto e la mappa come sono dopo l'ultimo scatto aggiunto."""
@@ -601,7 +641,7 @@ class Finestra(QMainWindow):
         self.p_barra.setRange(0, 1000)
         self.p_barra.setValue(int(f * 1000))
         if not self.ferma:
-            serie = f"Serie {self.coda['nome']}: " if self.coda is not None else ""
+            serie = t("Serie {0}: ", self.coda['nome']) if self.coda is not None else ""
             self.dici(serie + testo + "…")
 
     def unito(self, r):
@@ -611,11 +651,11 @@ class Finestra(QMainWindow):
         vista = "mappa" if self.viste["mappa"].isChecked() else "ris"
         self.serie._fermo = lambda: False
         h, w = self.ris.shape[:2]
-        testo = f"Fatto: {w}×{h}."
+        testo = t("Fatto: {0}×{1}.", w, h)
         if self.serie.op.scala != 1:
-            testo += " È una prova ridotta: per la foto finale togli «Prova veloce»."
+            testo += t(" È una prova ridotta: per la foto finale togli «Prova veloce».")
         if ris.avvisi:
-            testo += " Attenzione, " + "; ".join(ris.avvisi) + "."
+            testo += t(" Attenzione, ") + "; ".join(ris.avvisi) + "."
         self.finisci(testo)
         self.scelto_scatto(self.lista.currentRow())
         self.viste[vista].setChecked(True)
@@ -624,7 +664,7 @@ class Finestra(QMainWindow):
         if self.coda is not None:
             c = self.coda
             if ris.avvisi:
-                c["errori"].append(f"{c['nome']}: salvata, ma " + "; ".join(ris.avvisi))
+                c["errori"].append(t("{0}: salvata, ma ", c['nome']) + "; ".join(ris.avvisi))
             self.salva_in(nome_libero(c["dove"], c["nome"], c["est"]),
                           self.serie.percorsi[self.serie.rif])
 
@@ -640,9 +680,10 @@ class Finestra(QMainWindow):
     def _guida(self):
         voce = self.lista.currentItem()
         self.e_guida.setText(
-            f"Dipingi per copiare da <b>{voce.text()}</b>. Scegli un altro scatto a sinistra; "
-            "tieni premuto <b>Spazio</b> per vederlo. Rotella: zoom. Tasto destro: sposta."
-            if voce else "Scegli a sinistra lo scatto da cui copiare.")
+            t("Dipingi per copiare da <b>{0}</b>. Scegli un altro scatto a "
+                    "sinistra; tieni premuto <b>Spazio</b> per vederlo. Rotella: zoom. "
+                    "Tasto destro: sposta.", voce.text())
+            if voce else t("Scegli a sinistra lo scatto da cui copiare."))
 
     def keyPressEvent(self, e):
         if e.key() == Qt.Key_Space and self.ris is not None and self.sorgente:
@@ -663,12 +704,12 @@ class Finestra(QMainWindow):
             return
         if inizio:
             if self.sorgente is None:
-                return self.dici("Un attimo: sto caricando lo scatto.")
+                return self.dici(t("Un attimo: sto caricando lo scatto."))
             h, w = self.ris.shape[:2]
             self.tratto = {"prima": self.ris.copy(), "maschera": np.zeros((h, w), np.float32),
                            "da": self.sorgente[1], "box": [w, h, 0, 0]}
-        t = self.tratto
-        if t is None:
+        tr = self.tratto
+        if tr is None:
             return
         h, w = self.ris.shape[:2]
         r = self.tela.raggio
@@ -682,20 +723,20 @@ class Finestra(QMainWindow):
         punta = punta * punta * (3 - 2 * punta)
         z = np.s_[y0:y1, x0:x1]
         # Il massimo, non la somma: ripassare nello stesso gesto non indurisce il bordo.
-        m = t["maschera"][z] = np.maximum(t["maschera"][z], punta)
+        m = tr["maschera"][z] = np.maximum(tr["maschera"][z], punta)
         a = m[..., None]
-        self.ris[z] = t["prima"][z] * (1 - a) + t["da"][z] * a
-        b = t["box"]
-        t["box"] = [min(b[0], x0), min(b[1], y0), max(b[2], x1), max(b[3], y1)]
+        self.ris[z] = tr["prima"][z] * (1 - a) + tr["da"][z] * a
+        b = tr["box"]
+        tr["box"] = [min(b[0], x0), min(b[1], y0), max(b[2], x1), max(b[3], y1)]
         # mip[0] è ris8 stesso: la vista e i dati restano allineati
         self.tela.aggiorna(x0, y0, x1, y1, a_8bit(self.ris[z]))
 
     def fine_tratto(self):
-        t, self.tratto = self.tratto, None
-        if t is None or t["box"][2] <= t["box"][0]:
+        tr, self.tratto = self.tratto, None
+        if tr is None or tr["box"][2] <= tr["box"][0]:
             return
-        x0, y0, x1, y1 = t["box"]
-        self.annulli.append((x0, y0, t["prima"][y0:y1, x0:x1].copy()))
+        x0, y0, x1, y1 = tr["box"]
+        self.annulli.append((x0, y0, tr["prima"][y0:y1, x0:x1].copy()))
         del self.annulli[:-20]
         self.salvato = False
         self._stato()
@@ -717,9 +758,9 @@ class Finestra(QMainWindow):
             return
         rif = self.serie.percorsi[self.serie.rif]
         proposta = rif.parent.parent / f"{rif.parent.name}_nitido.tif"
-        filtri = {"TIFF 16 bit, per lavorarci ancora (*.tif)": ".tif",
-                  "JPEG, per condividere (*.jpg)": ".jpg", "PNG 16 bit (*.png)": ".png"}
-        dlg = QFileDialog(self, "Salva la foto unita", str(proposta.parent))
+        filtri = {t("TIFF 16 bit, per lavorarci ancora (*.tif)"): ".tif",
+                  t("JPEG, per condividere (*.jpg)"): ".jpg", t("PNG 16 bit (*.png)"): ".png"}
+        dlg = QFileDialog(self, t("Salva la foto unita"), str(proposta.parent))
         dlg.setAcceptMode(QFileDialog.AcceptSave)
         dlg.setNameFilters(list(filtri))
         dlg.setDefaultSuffix("tif")
@@ -732,30 +773,30 @@ class Finestra(QMainWindow):
         finale = nome if nome.suffix.lower() in {".tif", ".tiff", ".jpg", ".jpeg", ".png"} \
             else nome.with_name(nome.name + est)
         if finale in self.serie.percorsi:
-            return self.guasto("Questo è uno degli scatti originali: scegli un altro nome.")
+            return self.guasto(t("Questo è uno degli scatti originali: scegli un altro nome."))
         if finale != nome and finale.exists():
-            r = QMessageBox.question(self, "Nitido", f"{finale.name} esiste già. Lo sostituisco?")
+            r = QMessageBox.question(self, "Nitido", t("{0} esiste già. Lo sostituisco?", finale.name))
             if r != QMessageBox.Yes:
                 return
         self.salva_in(finale, rif)
 
     def salva_in(self, percorso, rif):
         self.b_ritocca.setChecked(False)
-        self.inizia(f"Salvo {percorso.name}…")
+        self.inizia(t("Salvo {0}…", percorso.name))
 
         def fatto(_):
             self.salvato = True
             fermare = self.ferma
-            self.finisci(f"Salvato in {percorso}")
+            self.finisci(t("Salvato in {0}", percorso))
             if self.coda is not None:
                 self.coda["fatte"] += 1
-                self.fine_fila("Fermato") if fermare else self.prossima()
+                self.fine_fila(t("Fermato")) if fermare else self.prossima()
 
         self.lancia(lambda _: scrivi(percorso, self.ris, rif), fatto)
 
     def closeEvent(self, e):
         if self.ris is not None and not self.salvato and QMessageBox.question(
-                self, "Nitido", "Il risultato non è stato salvato. Esco lo stesso?") \
+                self, "Nitido", t("Il risultato non è stato salvato. Esco lo stesso?")) \
                 != QMessageBox.Yes:
             return e.ignore()
         self.ferma = True
@@ -767,10 +808,20 @@ class Finestra(QMainWindow):
         e.accept()
 
 
+def traduci_qt(app):
+    """Anche i pulsanti di Qt (Sì, No, Salva…) nella lingua scelta."""
+    if getattr(app, "_nitido_qt", None):
+        app.removeTranslator(app._nitido_qt)
+    app._nitido_qt = tr = QTranslator(app)
+    if tr.load(f"qtbase_{lingua.attuale}", QLibraryInfo.path(QLibraryInfo.TranslationsPath)):
+        app.installTranslator(tr)
+
+
 def avvia(percorsi=()):
     app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setApplicationName("Nitido")
     app.setDesktopFileName("nitido")
+    traduci_qt(app)
     f = Finestra()
     f.show()
 
@@ -778,7 +829,7 @@ def avvia(percorsi=()):
         # il primo chiude con garbo, e chiede se c'è un risultato da salvare;
         # il secondo interrompe subito
         signal.signal(signal.SIGINT, signal.SIG_DFL)
-        print("\nChiudo Nitido… (di nuovo Ctrl+C per uscire subito)", file=sys.stderr)
+        print(t("\nChiudo Nitido… (di nuovo Ctrl+C per uscire subito)"), file=sys.stderr)
         QTimer.singleShot(0, f.close)
 
     signal.signal(signal.SIGINT, ctrl_c)

@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QHBoxLayout, QLa
                                QListWidget, QListWidgetItem, QPushButton, QVBoxLayout)
 
 from .immagini import elenca
+from .lingua import t
 
 USCITA = "Nitido"      # la cartella dei risultati, da non rileggere come serie
 # cartelle prodotte da programmi di stacking: elencate, ma senza spunta
@@ -36,17 +37,17 @@ class ScegliSerie(QDialog):
 
     def __init__(self, serie, base, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Più serie")
+        self.setWindowTitle(t("Più serie"))
         self.resize(520, 520)
         self.serie, self.una, self.tutte = serie, None, []
         self.destinazione = Path(base) / USCITA
         v = QVBoxLayout(self)
-        v.addWidget(QLabel(f"Qui ci sono <b>{len(serie)} serie</b>, una per cartella. "
-                           "Aprine una, oppure unisci tutte quelle con la spunta.",
+        v.addWidget(QLabel(t("Qui ci sono <b>{0} serie</b>, una per cartella. Aprine una, oppure "
+                "unisci tutte quelle con la spunta.", len(serie)),
                            wordWrap=True))
         self.lista = QListWidget()
         for nome, foto in serie:
-            voce = QListWidgetItem(f"{nome}   ({len(foto)} scatti)")
+            voce = QListWidgetItem(t("{0}   ({1} scatti)", nome, len(foto)))
             prodotta = PRODOTTE.search(nome) or foto[0].parent == Path(base)
             voce.setCheckState(Qt.Unchecked if prodotta else Qt.Checked)
             self.lista.addItem(voce)
@@ -59,18 +60,18 @@ class ScegliSerie(QDialog):
         r = QHBoxLayout()
         self.e_dest = QLabel(wordWrap=True)
         r.addWidget(self.e_dest, 1)
-        b = QPushButton("Cambia…")
+        b = QPushButton(t("Cambia…"))
         b.clicked.connect(self._cambia)
         r.addWidget(b)
         self.formato = QComboBox()
-        self.formato.addItem("TIFF 16 bit", ".tif")
+        self.formato.addItem(t("TIFF 16 bit"), ".tif")
         self.formato.addItem("JPEG", ".jpg")
         r.addWidget(self.formato)
         v.addLayout(r)
 
         r = QHBoxLayout()
-        annulla, self.b_apri, self.b_tutte = (QPushButton("Annulla"),
-                                              QPushButton("Apri la selezionata"), QPushButton())
+        annulla, self.b_apri, self.b_tutte = (QPushButton(t("Annulla")),
+                                              QPushButton(t("Apri la selezionata")), QPushButton())
         for b, f in ((annulla, self.reject), (self.b_apri, self.apri),
                      (self.b_tutte, self.unisci_tutte)):
             b.clicked.connect(f)
@@ -88,16 +89,17 @@ class ScegliSerie(QDialog):
 
     def _conta(self, *_):
         n = len(self._spuntate())
-        self.b_tutte.setText(f"Unisci le {n} spuntate" if n != 1 else "Unisci quella spuntata")
+        self.b_tutte.setText(t("Unisci le {0} spuntate", n) if n != 1
+                             else t("Unisci quella spuntata"))
         self.b_tutte.setEnabled(n > 0)
 
     def _scrivi_dest(self):
-        self.e_dest.setText(f"Risultati in <b>{self.destinazione.parent.name}/"
-                            f"{self.destinazione.name}</b>")
+        self.e_dest.setText(t("Risultati in <b>{0}/{1}</b>",
+                              self.destinazione.parent.name, self.destinazione.name))
         self.e_dest.setToolTip(str(self.destinazione))
 
     def _cambia(self):
-        c = QFileDialog.getExistingDirectory(self, "Dove salvo i risultati?")
+        c = QFileDialog.getExistingDirectory(self, t("Dove salvo i risultati?"))
         if c:
             self.destinazione = Path(c)
             self._scrivi_dest()

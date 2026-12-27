@@ -6,6 +6,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from .lingua import t
+
 RAW = {".raf", ".cr2", ".cr3", ".nef", ".arw", ".dng", ".orf", ".rw2", ".pef"}
 HEIF = {".heic", ".heif"}
 COMUNI = {".jpg", ".jpeg", ".tif", ".tiff", ".png"}
@@ -44,7 +46,7 @@ def leggi(percorso, scala=1.0):
         dati = np.fromfile(percorso, np.uint8)
         img = cv2.imdecode(dati, cv2.IMREAD_COLOR | cv2.IMREAD_ANYDEPTH)
         if img is None:
-            raise ValueError(f"Impossibile leggere {percorso.name}")
+            raise ValueError(t("Impossibile leggere {0}", percorso.name))
     fondo = {np.dtype("uint8"): 255.0, np.dtype("uint16"): 65535.0}.get(img.dtype, 1.0)
     img = np.ascontiguousarray(img).astype(np.float32) / fondo
     if scala != 1.0:
@@ -57,7 +59,7 @@ def scrivi(percorso, img, origine=None, qualita=95):
     percorso = Path(percorso)
     est = percorso.suffix.lower()
     if est not in COMUNI:
-        raise ValueError("Formati di uscita: .jpg, .tif, .png")
+        raise ValueError(t("Formati di uscita: .jpg, .tif, .png"))
     img = np.clip(img, 0, 1)
     if est in {".jpg", ".jpeg"}:
         dati = (img * 255 + 0.5).astype(np.uint8)
@@ -68,7 +70,7 @@ def scrivi(percorso, img, origine=None, qualita=95):
         opzioni = [cv2.IMWRITE_TIFF_COMPRESSION, 8] if est != ".png" else []
     ok, buf = cv2.imencode(est, dati, opzioni)
     if not ok:
-        raise ValueError(f"Impossibile scrivere {percorso}")
+        raise ValueError(t("Impossibile scrivere {0}", percorso))
     buf.tofile(percorso)
     if origine and shutil.which("exiftool"):
         # il profilo di un RAW o HEIC non descrive i pixel che abbiamo sviluppato

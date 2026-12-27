@@ -16,10 +16,11 @@ cat > ~/.local/share/applications/nitido.desktop <<EOF
 Type=Application
 Name=Nitido
 GenericName=Focus stacking
-Comment=Unisce scatti con fuoco diverso in un'unica foto nitida
+Comment=Merges shots focused at different distances into one sharp photo
+Comment[it]=Unisce scatti con fuoco diverso in un'unica foto nitida
 Exec=$HOME/.local/bin/nitido %F
 Icon=camera-photo
 Categories=Graphics;Photography;
 MimeType=image/jpeg;image/tiff;image/png;inode/directory;
 EOF
-echo "Fatto: comando «nitido» e voce di menu pronti."
+echo "Fatto: comando «nitido» e voce di menu pronti. / Done: command and menu entry ready."

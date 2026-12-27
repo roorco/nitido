@@ -3,6 +3,8 @@ tags: [nitido, focus-stacking, software, fotografia]
 ---
 # Nitido
 
+[English](README.en.md)
+
 Unisce scatti con fuoco diverso in un'unica foto nitida.
 
 ## Installazione
@@ -27,7 +29,7 @@ Dal menu delle applicazioni, oppure `nitido` nel terminale.
    Spazio mostra lo scatto, Ctrl+rotella cambia il pennello, Ctrl+Z annulla.
 4. **Salva**: TIFF a 16 bit, JPEG o PNG, con i dati di scatto dell'originale.
 
-Gli originali restano intatti.
+Gli originali restano intatti. In alto a destra scegli la lingua: italiano o inglese.
 
 ## Quale metodo?
 

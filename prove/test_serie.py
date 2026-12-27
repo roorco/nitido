@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ["NITIDO_LINGUA"] = "it"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from PySide6.QtCore import Qt  # noqa: E402
 from test_finestra import aspetta  # noqa: E402
