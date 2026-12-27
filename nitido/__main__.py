@@ -35,7 +35,9 @@ def main():
     p.add_argument("--cartelle", type=Path, metavar="DEST",
                    help="ogni cartella è una serie; i risultati vanno in DEST")
     p.add_argument("--formato", default="tif", choices=["tif", "jpg", "png"])
-    p.add_argument("-m", "--metodo", default="piramide", choices=list(motore.METODI))
+    p.add_argument("-m", "--metodo", default="piramide", choices=list(motore.METODI),
+                   help="piramide: dettagli fini, peli, bordi (consigliato); "
+                        "profondita: superfici lisce, colori fedeli, più lento")
     d = motore.Opzioni()
     p.add_argument("--selettivita", type=float, default=d.selettivita)
     p.add_argument("--raggio", type=float, default=d.raggio)

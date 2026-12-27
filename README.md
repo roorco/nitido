@@ -18,8 +18,9 @@ Non spostare la cartella dopo l'installazione, oppure rilancia `./installa.sh`.
 
 Dal menu delle applicazioni, oppure `nitido` nel terminale.
 
-1. Trascina gli scatti di una serie, o la loro cartella.
-2. Scegli «Dettagli fini» o «Superfici continue» e premi **Unisci**.
+1. Trascina gli scatti di una serie, o la loro cartella. Se la cartella contiene più
+   serie, ciascuna nella sua sottocartella, puoi aprirne una o unirle tutte in fila.
+2. Scegli il metodo e premi **Unisci**.
    La foto si compone dal vivo. «Mappa del fuoco» mostra un colore per scatto: passa
    il mouse per leggere quale. «Scatto scelto» ne evidenzia le zone a fuoco.
 3. Se serve, **Ritocca**: scegli a sinistra lo scatto da cui copiare e dipingi.
@@ -27,6 +28,16 @@ Dal menu delle applicazioni, oppure `nitido` nel terminale.
 4. **Salva**: TIFF a 16 bit, JPEG o PNG, con i dati di scatto dell'originale.
 
 Gli originali restano intatti.
+
+## Quale metodo?
+
+| | Piramide | Mappa di profondità |
+|---|---|---|
+| **Come funziona** | Scompone le foto in strati, dal dettaglio fine alle forme grandi, e per ogni strato prende lo scatto più ricco | Per ogni punto trova lo scatto a fuoco e copia i pixel da lì |
+| **Adatto a** | Peli, lamelle, rami, bordi sovrapposti | Superfici lisce, sfumature, colori fedeli |
+| **Limiti** | Può accentuare grana e contrasto | Sbaglia più facilmente dove un oggetto ne copre un altro; più lento |
+
+Nel dubbio, **Piramide**.
 
 ## Da terminale
 

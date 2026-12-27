@@ -16,9 +16,33 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QFileDialo
 
 from . import motore
 from .immagini import elenca, leggi, scrivi
+from .serie import ScegliSerie, nome_libero, trova_serie
 from .tela import Tela, a_8bit
 
-INVITO = "Trascina qui gli scatti di una serie\n(oppure la loro cartella)"
+INVITO = ("Trascina qui gli scatti di una serie, o la loro cartella.\n\n"
+          "Una cartella può contenere anche più serie, ciascuna nella sua sottocartella.")
+SPIEGA = {
+    "piramide": "Per funghi, insetti, peli, lamelle, rami. Nel dubbio, questa.",
+    "profondita": "Per oggetti lisci e compatti: pietre, frutti, ceramica.",
+}
+DIFFERENZA = """
+<h3>Che differenza c'è?</h3>
+<p>Ogni scatto è nitido solo in una fetta della scena. I due metodi scelgono le parti
+nitide in modo diverso.</p>
+<p><b>Piramide</b><br>
+Scompone ogni foto in strati, dai dettagli più fini alle forme più grandi. Per ogni strato
+prende lo scatto più ricco di dettaglio, poi ricompone la foto.<br>
+<b>Bene:</b> peli, lamelle, rametti e bordi che si sovrappongono.<br>
+<b>Meno bene:</b> può accentuare un po' la grana e il contrasto.</p>
+<p><b>Mappa di profondità</b><br>
+Per ogni punto cerca quale scatto è a fuoco, disegna una mappa delle distanze e copia i
+pixel da lì.<br>
+<b>Bene:</b> superfici continue, sfumature delicate, colori fedeli agli originali.<br>
+<b>Meno bene:</b> sbaglia più facilmente dove un oggetto passa davanti a un altro. È più
+lento.</p>
+<p><b>Come scegliere?</b> Comincia con la Piramide. Se le parti lisce ti sembrano sporche o
+troppo contrastate, prova l'altro. Con «Prova veloce» li confronti in poco tempo.</p>
+"""
 
 
 class Segnali(QObject):
@@ -73,6 +97,7 @@ class Finestra(QMainWindow):
         self.vivo = None              # (foto, mappa colorata, mappa) mentre unisce
         self.ordine = []              # gli scatti in ordine di fuoco
         self.mini = {}
+        self.coda = None              # più serie da unire in fila
         self.sorgente = None          # (indice nella serie, immagine allineata)
         self.annulli, self.tratto = [], None
         self.ferma = self.occupato = False
@@ -110,12 +135,17 @@ class Finestra(QMainWindow):
                   context=Qt.WidgetShortcut)
         v.addWidget(self.lista, 1)
 
-        titolo("2. Che cosa conta di più?")
-        self.r_pir = QRadioButton("Dettagli fini\n(peli, lamelle, bordi sovrapposti)")
-        self.r_prof = QRadioButton("Superfici continue\n(sfumature e colori fedeli)")
+        titolo("2. Metodo")
+        self.r_pir = QRadioButton("Piramide: dettagli fini")
+        self.r_prof = QRadioButton("Mappa di profondità: superfici lisce")
         self.r_pir.setChecked(True)
         v.addWidget(self.r_pir)
         v.addWidget(self.r_prof)
+        self.e_metodo = QLabel(wordWrap=True)
+        v.addWidget(self.e_metodo)
+        aiuto = QLabel('<a href="#">Quale scelgo?</a>')
+        aiuto.linkActivated.connect(lambda _: self.spiega_metodi())
+        v.addWidget(aiuto)
         self.b_regola = QToolButton(text="Regolazioni", checkable=True,
                                     arrowType=Qt.RightArrow, autoRaise=True,
                                     toolButtonStyle=Qt.ToolButtonTextBesideIcon)
@@ -239,6 +269,10 @@ class Finestra(QMainWindow):
         self.s_forza.setValue(valore)
         self.s_forza.blockSignals(False)
         self.e_forza.setText(testo)
+        self.e_metodo.setText(f"<i>{SPIEGA[m]}</i>")
+
+    def spiega_metodi(self):
+        QMessageBox(QMessageBox.NoIcon, "I due metodi", DIFFERENZA, QMessageBox.Ok, self).exec()
 
     def _raggio(self, r):
         self.tela.raggio = r
@@ -293,6 +327,9 @@ class Finestra(QMainWindow):
     def guasto(self, testo):
         self.finisci("Non riuscito.")
         self.torna_allo_scatto()
+        if self.coda is not None:     # in fila: si annota e si va avanti
+            self.coda["errori"].append(f"{self.coda['nome']}: {testo}")
+            return self.prossima()
         QMessageBox.warning(self, "Nitido", testo)
 
     # ------------------------------------------------------------ scatti
@@ -308,7 +345,7 @@ class Finestra(QMainWindow):
         self.aggiungi(f)
 
     def scegli_cartella(self):
-        c = QFileDialog.getExistingDirectory(self, "Scegli la cartella della serie")
+        c = QFileDialog.getExistingDirectory(self, "Scegli una serie, o la cartella che ne contiene più di una")
         if c:
             self.aggiungi([c])
 
@@ -318,6 +355,12 @@ class Finestra(QMainWindow):
     def aggiungi(self, percorsi):
         if not percorsi or self.occupato:
             return
+        if all(Path(p).is_dir() for p in percorsi):
+            serie = trova_serie(percorsi)
+            if len(serie) > 1:
+                return self.piu_serie(serie, percorsi)
+            if serie:
+                percorsi = serie[0][1]
         presenti = set(self.percorsi())
         nuovi = [p for p in elenca(percorsi) if p not in presenti]
         if not nuovi:
@@ -342,6 +385,47 @@ class Finestra(QMainWindow):
         if self.lista.currentRow() < 0:
             self.lista.setCurrentRow(0)
         self._stato()
+
+    # ------------------------------------------------------------ più serie
+    def piu_serie(self, serie, cartelle):
+        base = Path(cartelle[0]) if len(cartelle) == 1 else Path(cartelle[0]).parent
+        d = ScegliSerie(serie, base, self)
+        if not d.exec() or not self.scarta_risultato():
+            return
+        if d.una:
+            self.lista.clear()
+            self.aggiungi(d.una[1])
+        elif d.tutte:
+            self.unisci_in_fila(d.tutte, d.destinazione, d.formato.currentData())
+
+    def unisci_in_fila(self, serie, destinazione, est):
+        try:
+            destinazione.mkdir(parents=True, exist_ok=True)
+        except OSError as e:
+            return self.guasto(f"Non posso creare {destinazione}: {e}")
+        self.c_prova.setChecked(False)
+        self.coda = {"restano": list(serie), "totale": len(serie), "dove": destinazione,
+                     "est": est, "errori": [], "fatte": 0, "nome": ""}
+        self.prossima()
+
+    def prossima(self):
+        c = self.coda
+        if not c["restano"]:
+            return self.fine_fila("Finito")
+        c["nome"], foto = c["restano"].pop(0)
+        self.scarta_risultato()
+        self.lista.clear()
+        self.aggiungi(foto)
+        self.unisci()
+
+    def fine_fila(self, come):
+        c, self.coda = self.coda, None
+        self.setWindowTitle("Nitido")
+        testo = f"{come}: {c['fatte']} serie su {c['totale']} salvate in {c['dove']}."
+        self.dici(testo)
+        if c["errori"]:
+            QMessageBox.warning(self, "Nitido", testo + "\n\nNon riuscite:\n"
+                                + "\n".join(c["errori"]))
 
     def togli_scelti(self):
         if self.occupato or not self.lista.selectedItems() or not self.scarta_risultato():
@@ -484,6 +568,10 @@ class Finestra(QMainWindow):
             unita = a_8bit(ris.immagine)
             return serie, ris, unita, motore.mappa_fuoco(unita, ris.profondita, n)
 
+        if self.coda is not None:
+            c = self.coda
+            self.setWindowTitle(f"Nitido: serie {c['nome']}, "
+                                f"{c['totale'] - len(c['restano'])} di {c['totale']}")
         self.inizia("Leggo gli scatti…")
         lav = self.lancia(lavora, self.unito)
         lav.segnali.avanza.connect(self.avanzato)
@@ -493,6 +581,8 @@ class Finestra(QMainWindow):
     def fermato(self):
         self.finisci("Fermato.")
         self.torna_allo_scatto()
+        if self.coda is not None:
+            self.fine_fila("Fermato")
 
     def dal_vivo(self, stato):
         """La foto e la mappa come sono dopo l'ultimo scatto aggiunto."""
@@ -511,7 +601,8 @@ class Finestra(QMainWindow):
         self.p_barra.setRange(0, 1000)
         self.p_barra.setValue(int(f * 1000))
         if not self.ferma:
-            self.dici(testo + "…")
+            serie = f"Serie {self.coda['nome']}: " if self.coda is not None else ""
+            self.dici(serie + testo + "…")
 
     def unito(self, r):
         self.serie, ris, self.ris8, self.mappa8 = r
@@ -530,6 +621,12 @@ class Finestra(QMainWindow):
         self.viste[vista].setChecked(True)
         self.colora_elenco()
         self.ridisegna()
+        if self.coda is not None:
+            c = self.coda
+            if ris.avvisi:
+                c["errori"].append(f"{c['nome']}: salvata, ma " + "; ".join(ris.avvisi))
+            self.salva_in(nome_libero(c["dove"], c["nome"], c["est"]),
+                          self.serie.percorsi[self.serie.rif])
 
     # ------------------------------------------------------------ ritocco
     def ritocco(self, acceso):
@@ -648,7 +745,11 @@ class Finestra(QMainWindow):
 
         def fatto(_):
             self.salvato = True
+            fermare = self.ferma
             self.finisci(f"Salvato in {percorso}")
+            if self.coda is not None:
+                self.coda["fatte"] += 1
+                self.fine_fila("Fermato") if fermare else self.prossima()
 
         self.lancia(lambda _: scrivi(percorso, self.ris, rif), fatto)
 
@@ -658,6 +759,7 @@ class Finestra(QMainWindow):
                 != QMessageBox.Yes:
             return e.ignore()
         self.ferma = True
+        self.coda = None
         self.richiesta += 1
         self.pool_mini.clear()
         self.pool.waitForDone()
