@@ -1,11 +1,12 @@
 """La finestra: trascina gli scatti, Unisci, ritocca, salva."""
+import signal
 import sys
 import traceback
 from pathlib import Path
 
 import cv2
 import numpy as np
-from PySide6.QtCore import QObject, QRunnable, QSize, Qt, QThreadPool, Signal
+from PySide6.QtCore import QObject, QRunnable, QSize, Qt, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QKeySequence, QPixmap, QShortcut
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QFileDialog,
                                QFrame, QHBoxLayout, QLabel, QListWidget,
@@ -670,6 +671,19 @@ def avvia(percorsi=()):
     app.setDesktopFileName("nitido")
     f = Finestra()
     f.show()
+
+    def ctrl_c(*_):
+        # il primo chiude con garbo, e chiede se c'è un risultato da salvare;
+        # il secondo interrompe subito
+        signal.signal(signal.SIGINT, signal.SIG_DFL)
+        print("\nChiudo Nitido… (di nuovo Ctrl+C per uscire subito)", file=sys.stderr)
+        QTimer.singleShot(0, f.close)
+
+    signal.signal(signal.SIGINT, ctrl_c)
+    # Python gestisce i segnali solo quando gira: Qt gli cede il passo ogni tanto
+    battito = QTimer(f)
+    battito.timeout.connect(lambda: None)
+    battito.start(200)
     if percorsi:
         f.aggiungi(percorsi)
     return app.exec()
