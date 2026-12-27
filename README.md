@@ -10,7 +10,7 @@ Unisce scatti con fuoco diverso in un'unica foto nitida.
 Linux, con Python 3.12 o più recente e PySide6 (su Arch: `sudo pacman -S pyside6 python-numpy`).
 `exiftool` è facoltativo: serve a copiare i dati di scatto.
 
-    git clone INDIRIZZO nitido && cd nitido && ./installa.sh
+    git clone https://github.com/roorco/nitido.git && cd nitido && ./installa.sh
 
 Non spostare la cartella dopo l'installazione, oppure rilancia `./installa.sh`.
 
@@ -40,3 +40,7 @@ Gli originali restano intatti.
 - `.venv/bin/python -m unittest discover prove` lancia i test.
 - `nitido/motore.py`: allineamento e fusione. `finestra.py` e `tela.py`: interfaccia.
   `immagini.py`: lettura e scrittura.
+
+## Licenza
+
+[GPL-3.0](LICENSE)
